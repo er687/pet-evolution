@@ -1,0 +1,982 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>宠物大进化（简洁修复版）</title>
+  <!-- 引入外部资源 -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+  
+  <!-- 配置Tailwind -->
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            primary: '#10B981', // 主色调：绿色
+            secondary: '#059669', // 辅助色：深绿色
+            accent: '#F59E0B', // 强调色：橙色
+            dark: '#1f2937',
+            light: '#f9fafb'
+          },
+          fontFamily: {
+            game: ['"Comic Sans MS"', '"Marker Felt"', 'sans-serif']
+          },
+        },
+      }
+    }
+  </script>
+  
+  <style type="text/tailwindcss">
+    @layer utilities {
+      .content-auto {
+        content-visibility: auto;
+      }
+      .pet-card {
+        @apply relative bg-white rounded-xl shadow-lg overflow-hidden transition-all duration-300 hover:shadow-xl hover:scale-105;
+      }
+      .student-item {
+        @apply py-2 px-3 rounded-lg cursor-pointer transition-all duration-200 hover:bg-primary/10 hover:text-primary;
+      }
+      .student-item.active {
+        @apply bg-primary text-white;
+      }
+      .btn-feed {
+        @apply bg-accent hover:bg-accent/80 text-white font-bold py-2 px-4 rounded-full shadow-md transition-all duration-200 transform hover:scale-105 active:scale-95 flex items-center gap-2;
+      }
+      .level-indicator {
+        @apply absolute top-2 right-2 bg-primary text-white text-xs font-bold px-2 py-1 rounded-full;
+      }
+      .progress-bar {
+        @apply h-2 bg-gray-200 rounded-full overflow-hidden;
+      }
+      .progress-fill {
+        @apply h-full bg-gradient-to-r from-primary to-secondary transition-all duration-500 ease-out;
+      }
+      .evolution-animation {
+        animation: evolve 1.5s ease-in-out;
+      }
+      .feed-animation {
+        animation: feed 0.5s ease-in-out;
+      }
+      .float-animation {
+        animation: float 3s ease-in-out infinite;
+      }
+      .stage-badge {
+        @apply absolute -bottom-1 -right-1 bg-secondary text-white text-xs font-bold px-2 py-0.5 rounded-full transform rotate-12;
+      }
+      .pet-shadow {
+        filter: drop-shadow(0 10px 8px rgb(0 0 0 / 0.04)) drop-shadow(0 4px 3px rgb(0 0 0 / 0.1));
+      }
+      @keyframes evolve {
+        0%, 100% { transform: scale(1); opacity: 1; }
+        50% { transform: scale(1.3); opacity: 0.8; filter: brightness(1.5) drop-shadow(0 20px 13px rgb(16 185 129 / 0.3)); }
+      }
+      @keyframes feed {
+        0%, 100% { transform: scale(1); }
+        50% { transform: scale(1.1); }
+      }
+      @keyframes float {
+        0%, 100% { transform: translateY(0); }
+        50% { transform: translateY(-10px); }
+      }
+    }
+  </style>
+</head>
+
+<body class="bg-gradient-to-br from-green-50 to-teal-50 min-h-screen font-game text-dark">
+  <!-- 顶部导航栏 -->
+  <header class="bg-white shadow shadow-md sticky top-0 z-50">
+    <div class="container mx-auto px-4 py-3 flex justify-between items-center">
+      <div class="flex items-center gap-2">
+        <i class="fa fa-leaf text-primary text-3xl"></i>
+        <h1 class="text-[clamp(1.5rem,3vw,2.5rem)] font-bold text-primary">宠物大进化</h1>
+      </div>
+      <div class="hidden md:flex items-center gap-4">
+        <button class="text-gray-600 hover:text-primary transition-colors">
+          <i class="fa fa-question-circle mr-1"></i>帮助
+        </button>
+        <button class="text-gray-600 hover:text-primary transition-colors">
+          <i class="fa fa-trophy mr-1"></i>排行榜
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container mx-auto px-4 py-6 grid grid-cols-1 lg:grid-cols-4 gap-6">
+    <!-- 左侧学生列表 -->
+    <section class="lg:col-span-1 bg-white rounded-xl shadow-md p-4 h-[calc(100vh-120px)] overflow-hidden flex flex-col">
+      <h2 class="text-xl font-bold mb-4 flex items-center">
+        <i class="fa fa-users text-primary mr-2"></i>学生列表
+      </h2>
+      <div class="relative flex-grow overflow-y-auto pr-2">
+        <div id="student-list" class="grid grid-cols-2 sm:grid-cols-3 gap-1">
+          <!-- 学生名单将通过JS动态生成 -->
+        </div>
+      </div>
+    </section>
+
+    <!-- 中间宠物展示区 -->
+    <section class="lg:col-span-2 bg-white rounded-xl-xl shadow-md-6 flex flex-col items-center justify-center">
+      <h2 class="text-xl font-bold mb-6 text-center">
+        <span id="current-student-name">请选择一位学生</span>的宠物
+      </h2>
+      
+      <div id="pet-display" class="flex flex-col items-center justify-center justify-center min-h-[400px] w-full">
+        <!-- 初始宠物选择界面 -->
+        <div id="pet-selection" class="w-full">
+          <p class="text-center text-gray-500 mb-4">选择一个初始宠物开始冒险吧！</p>
+          <div class="grid grid-cols-2 gap-6">
+            <!-- 宠物选择卡片将通过JS动态生成 -->
+          </div>
+        </div>
+        
+        <!-- 宠物详情展示（默认隐藏） -->
+        <div id="pet-details" class="hidden w-full max-w-md">
+          <div class="flex flex-col items-center mb-6">
+            <div class="relative w-80 h-80 flex-center items-center justify-center">
+              <img id="pet-image" src="" alt="宠物图片" class="max-w-full max-h-full object-contain transition-all duration-500 pet-shadow">
+              <span id="pet-level" class="level-indicator">Level 1</span>
+              <span id="evolution-stage" class="stage-badge hidden">第一阶段</span>
+            </div>
+            <h3 id="pet-name" class="text-2xl font-bold mt-2"></h3>
+            <p id="pet-type" class="text-gray-500"></p>
+          </div>
+          
+          <!-- 积分与等级进度 -->
+          <div class="w-full mb-6">
+            <div class="flex justify-between mb-1">
+              <span>当前积分: <span id="current-points" class="font-bold">0</span></span>
+              <span>距离下一级: <span id="points-needed" class="font-bold">10</span></span>
+            </div>
+            <div class="progress-bar">
+              <div id="progress-fill" class="progress-fill" style="width: 0%"></div>
+            </div>
+          </div>
+          
+          <!-- 操作按钮 -->
+          <div class="flex justify-center gap-4">
+            <button id="feed-button" class="btn-feed">
+              <i class="fa fa-cutlery"></i> 喂食 (获得1积分)
+            </button>
+            <button id="big-feed-button" class="btn-feed bg-secondary">
+              <i class="fa fa-birthday-cake"></i> 豪华喂食 (获得5积分)
+            </button>
+          </div>
+          
+          <!-- 进化提示（默认隐藏） -->
+          <div id="evolution-message" class="hidden mt-6 text-center text-secondary font-bold text-lg">
+            <i class="fa fa-star"></i> 恭喜！宠物进化了！ <i class="fa fa-star"></i>
+          </div>
+          
+          <!-- 进化阶段展示 -->
+          <div class="mt-8 w-full">
+            <h4 class="text-center font-bold mb-2">进化阶段</h4>
+            <div class="flex justify-between items-center">
+              <div class="flex flex-col items-center">
+                <div id="stage-1-indicator" class="w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center mb-1">1</div>
+                <span class="text-xs">Level 10</span>
+              </div>
+              <div class="flex-1 mx-2 h-1 bg-gray-200">
+                <div id="stage-1-progress" class="h-full bg-gray-200 transition-all duration-500"></div>
+              </div>
+              <div class="flex flex-col items-center">
+                <div id="stage-2-indicator" class="w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center mb-1">2</div>
+                <span class="text-xs">Level 20</span>
+              </div>
+              <div class="flex-1 mx-2 h-1 bg-gray-200">
+                <div id="stage-2-progress" class="h-full bg-gray-200 transition-all duration-500"></div>
+              </div>
+              <div class="flex flex-col items-center">
+                <div id="stage-3-indicator" class="w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center mb-1">3</div>
+                <span class="text-xs">Level 30</span>
+              </div>
+              <div class="flex-1 mx-2 h-1 bg-gray-200">
+                <div id="stage-3-progress" class="h-full bg-gray-200 transition-all duration-500"></div>
+              </div>
+              <div class="flex flex-col items-center">
+                <div id="stage-4-indicator" class="w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center mb-1">4</div>
+                <span class="text-xs">Level 50</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 右侧信息面板 -->
+    <section class="lg:col-span-1 bg-white rounded-xl shadow-md p-4">
+      <h2 class="text-xl font-bold mb-4 flex items-center">
+        <i class="fa fa-info-circle text-primary mr-2"></i>等级说明
+      </h2>
+      
+      <div class="space-y-3 mb-6">
+        <div class="flex justify-between items-center p-2 border-b border-gray-100">
+          <span>Level 1 → Level 10</span>
+          <span class="text-primary font-bold">每级需要10积分</span>
+        </div>
+        <div class="flex justify-between items-center p-2 border-b border-gray-100">
+          <span>Level 11 → Level 30</span>
+          <span class="text-primary font-bold">每级需要20积分</span>
+        </div>
+        <div class="flex justify-between items-center p-2 border-b border-gray-100">
+          <span>Level 31 → Level 50</span>
+          <span class="text-primary font-bold">每级需要30积分</span>
+        </div>
+      </div>
+      
+      <div class="space-y-3 mb-6">
+        <h3 class="font-bold text-lg mb-2 flex items-center">
+          <i class="fa fa-magic text-secondary mr-2"></i>进化阶段
+        </h3>
+        <div class="flex justify-between items-center p-2 bg-green-50 rounded-lg">
+          <span>第一次进化</span>
+          <span class="text-secondary font-bold">达到Level 10</span>
+        </div>
+        <div class="flex justify-between items-center p-2 bg-green-50 rounded-lg">
+          <span>第二次进化</span>
+          <span class="text-secondary font-bold">达到Level 30</span>
+        </div>
+        <div class="flex justify-between items-center p-2 bg-green-50 rounded-lg">
+          <span>最终进化</span>
+          <span class="text-secondary font-bold">达到Level 50</span>
+        </div>
+      </div>
+      
+      <div class="bg-primary/5 p-4 rounded-lg">
+        <h3 class="font-bold mb-2 flex items-center">
+          <i class="fa fa-lightbulb-o text-accent mr-2"></i>玩法说明
+        </h3>
+        <ul class="list-disc list-inside text-sm space-y-1 text-gray-700">
+          <li>点击学生姓名选择学生</li>
+          <li>首次选择需要为学生挑选宠物</li>
+          <li>点击"喂食"按钮增加1积分</li>
+          <li>点击"豪华喂食"按钮增加5积分</li>
+          <li>积分达到要求后自动升级</li>
+          <li>达到特定等级时宠物会进化</li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <footer class="bg-dark text-white py-4 mt-8">
+    <div class="container mx-auto px-4 text-center text-sm">
+      <p>© 2023 宠物大进化系统 | 设计与开发</p>
+    </div>
+  </footer>
+
+  <script>
+    // 学生数据
+    const students = [
+      "曾丽娟", "曾淼", "曾思彤", "曾宇扬", "陈嘉荣", "戴安琪", "古芳婷", "古泰航", 
+      "何爱涵", "何妃", "何嘉怡", "何诗雨", "黄海龙", "黄宏御", "黄李如", "黄鹏", 
+      "黄贤", "赖安迪", "赖慧珍", "赖嘉玲", "赖文倩", "雷舒婷", "林菲涵", "刘剑", 
+      "刘可欣", "刘兴鹏", "刘子冯", "罗佳倩", "罗清良", "罗忻怡", "王彪", "王彩云", 
+      "王俊杰", "王思宇", "熊安琪", "叶刘健", "张佳佳", "张奕阳", "郑紫涵", "周雨晨", 
+      "朱良辰", "朱庭睿"
+    ];
+    
+    // 宠物图片库（使用实际图片URL）
+    const petImages = {
+      // 绿灵各阶段的图片
+      1: {
+        0: "https://p26-flow-imagex-download-sign.byteimg.com/tos-cn-i-a9rns2rl98/7a370134ca7a414c8c870bb4cd2aac21.png~tplv-a9rns2rl98-24:720:720.png?rcl=202510301154101D9D857D41DFDBD403F8&rk3s=8e244e95&rrcfp=8a172a1a&x-expires=1762401251&x-signature=3GAG%2FS3dk36dnGij3zub4%2Bb5NWM%3D", // 绿灵（初始始形态）
+        1: "https://p26-flow-imagex-download-sign.byteimg.com/tos-cn-i-a9rns2rl98/95d3f76bdd6a448bbe1e341ebd314220.png~tplv-a9rns2rl98-24:720:720.png?rcl=202510301154101D9D857D41DFDBD403F8&rk3s=8e244e95&rrcfp=8a172a1a&x-expires=1762401251&x-signature=ad%2BXghnlcilXUkVbTQJ7KIh0%2BLY%3D", // 绿萝小妖（第一阶段）
+        2: "https://p26-flow-imagex-download-sign.byteimg.com/tos-cn-i-a9rns2rl98/d1938e871a004ba28acdd197855ea34b.png~tplv-a9rns2rl98-24:720:720.png?rcl=202510301154101D9D857D41DFDBD403F8&rk3s=8e244e95&rrcfp=8a172a1a&x-expires=1762401251&x-signature=9LobBlK69a%2BiAlGlEx6fBLPYxrA%3D", // 绿萝魔灵（第二阶段）
+        3: "https://p26-flow-imagex-download-sign.byteimg.com/tos-cn-i-a9rns2rl98/24b8b0d60f9441b98f1dc2efce3b5053.png~tplv-a9rns2rl98-24:720:720.png?rcl=202510301154101D9D857D41DFDBD403F8&rk3s=8e244e95&rrcfp=8a172a1a&x-expires=1762401251&x-signature=ilMI58FoGx8QJ96h3TCKhqiEzzo%3D"  // 绿藤协灵（超进化形态）
+      },
+      // 火精灵各阶段的图片
+      2: {
+        0: "https://p3-flow-imagex-download-sign.byteimg.com/tos-cn-i-a9rns2rl98/74ba4828757d4b739b6230f23af480dd.png~tplv-a9rns2rl98-24:720:720.png?rcl=2025103012012677DD8C44D55D05329DB7&rk3s=8e244e95&rrcfp=8a172a1a&x-expires=1762401687&x-signature=iyiQqAesy7DlbBnsdWYWCKb%2Bi3M%3D", // 火精灵（初始形态）
+        1: "https://p3-flow-imagex-download-sign.byteimg.com/tos-cn-i-a9rns2rl98/4a99d745f1d046359a99f91f5fd09f8d.png~tplv-a9rns2rl98-24:720:720.png?rcl=2025103012012677DD8C44D55D05329DB7&rk3s=8e244e95&rrcfp=8a172a1a&x-expires=1762401687&x-signature=xMf5b9Uy3ruJXHBASipDAKkqC6A%3D", // 麒麟麟（第一阶段）
+        2: "https://p3-flow-imagex-download-sign-sign.byteimg.com/tos-cn-i-a9rns2rl98/8d9faf300cd3404a9040be7b8d55003b.png~tplv-a9rns2rl98-24:720:720.png?rcl=2025103012012677DD8C44D55D05329DB7&rk3s=8e244e95&rrcfp=8a172a1a&x-expires=1762401687&x-signature=62Gs37X1wmocDj3bZO3KlzpjNho%3D", // 火麒麟（第二阶段）
+        3: "https://p3-flow-imagex-download-sign.byteimg.com/tos-cn-i-a9rns2rl98/d82321307b1d4c5699f7be22c4353e44.png~tplv-a9rns2rl98-24:720:720.png?rcl=2025103012012677DD8C44D55D05329DB7&rk3s=8e244e95&rrcfp=8a172a1a&x-expires=1762401687&x-signature=Jt48lK2F%2BksO%2B2%2Fxkkb2UHK7YXc%3D"  // 圣火火天麒（超进化化形态）
+      },
+      // 蓝波菀各阶段的图片
+      3: {
+        0: "https://p11-flow-imagex-download-sign.byteimg.com/tos-cn-i-a9rns2rl98/9a7c021817bd45729e4b693bcd6c84c1.png~tplv-a9rns2rl98-24:720:720.png?rcl=202510301213059FD0C3476E7CA3C74335&rk3s=8e244e95&rrcfp=8a172a1a&x-expires=1762402385&x-signature=9NnW%2Fli6pv%2BOuEkWgKEVH7aaopc%3D", // 蓝波菀（初始形态）
+        1: "https://p11-flow-imagex-download-sign.byteimg.com/tos-cn-i-a9rns2rl98/ee8c2fc7727a446db165bbd1c5c58055.png~tplv-a9rns2rl98-24:720:720.png?rcl=202510301213059FD0C3476E7CA3C74335&rk3s=8e244e95&rrcfp=8a172a1a&x-expires=1762402385&x-signature=Nf5w6F57r4DxqLJ6XIwsg4lvIb4%3D", // 蓝波菟（第一阶段）
+        2: "https://p11-flow-imagex-download-sign.byteimg.com/tos-cn-i-a9rns2rl98/a9020f35614441ed9a1603b8374d4397.png~tplv-a9rns2rl98-24:720:720.png?rcl=202510301213059FD0C3476E7CA3C74335&rk3s=8e244e95&rrcfp=8a172a1a&x-expires=1762402385&x-signature=0SzTzy%2BlWzzh3wq07iYI1OkJPYc%3D", // 蓝波思蕊（第二阶段）
+        3: "https://p11-flow-imagex-download-sign.byteimg.com/tos-cn-i-a9rns2rl98/eb56f6f4ad864c2b948a95e8ba05a3c7.png~tplv-a9rns2rl98-24:720:720.png?rcl=202510301213059FD0C3476E7CA3C74335&rk3s=8e244e95&rrcfp=8a172a1a&x-expires=1762402385&x-signature=I1TL%2FjDcNN2XHgP7w3kVkauijNA%3D"  // 蓝波法芙（破茧重生形态）
+      },
+      // 云雾精灵各阶段的图片
+      4: {
+        0: "https://p26-flow-imagex-download-sign.byteimg.com/tos-cn-i-a9rns2rl98/08d744bb05e54106a8da70df3d47d2d0.png~tplv-a9rns2rl98-24:720:720.png?rcl=2025103012285215ACF017FE7488E870CE&rk3s=8e244e95&rrcfp=8a172a1a&x-expires=1762403332&x-signature=U18zeEORIoVsNCojjQsJXtxawws%3D", // 云雾精灵（初始形态）
+        1: "https://p26-flow-imagex-download-sign.byteimg.com/tos-cn-i-a9rns2rl98/ea710982f7fe4513a2ea94fd6817d002.png~tplv-a9rns2rl98-24:720:720.png?rcl=2025103012285215ACF017FE7488E870CE&rk3s=8e244e95&rrcfp=8a172a1a&x-expires=1762403332&x-signature=l08FfWnUTVTBYD5D8we2oY3kuh8%3D", // 云雾守护（第一阶段）
+        2: "https://p26-flow-imagex-download-sign.byteimg.com/tos-cn-i-a9rns2rl98/afe68c2b787e4746a2fe4049fff28ccc.png~tplv-a9rns2rl98-24:720:720.png?rcl=2025103012285215ACF017FE7488E870CE&rk3s=8e244e95&rrcfp=8a172a1a&x-expires=1762403332&x-signature=P9lLJGk1NHc3PPJXRrMLNqdJsac%3D", // 云雾仙子（第二阶段）
+        3: "https://p26-flow-imagex-download-sign.byteimg.com/tos-cn-i-a9rns2rl98/6a41feb6caff4b4dbf2b06a37d361acb.png~tplv-a9rns2rl98-24:720:720.png?rcl=2025103012285215ACF017FE7488E870CE&rk3s=8e244e95&rrcfp=8a172a1a&x-expires=1762403332&x-signature=0lA3YkNZrVbEhio9BmgQB%2BP05Ho%3D"  // 雾影灵仙（超进化形态）
+      },
+      // 寒枪小帅各阶段的图片
+      5: {
+        0: "https://p11-flow-imagex-download-sign.byteimg.com/tos-cn-i-a9rns2rl98/261017a98c964acfba1ca3dbec7aaad2.png~tplv-a9rns2rl98-24:720:720.png?rcl=20251030125043CFD1690786AA2DDEAEA6&rk3s=8e244e95&rrcfp=8a172a1a&x-expires=1762404643&x-signature=1K%2BOn%2FmxucKuYgLu0NyzB%2FGBmYw%3D", // 寒枪小帅（初始形态）
+        1: "https://p11-flow-imagex-download-sign.byteimg.com/tos-cn-i-a9rns2rl98/7672647bcb474afeb8bf91c2eaa2a6bf.png~tplv-a9rns2rl98-24:720:720.png?rcl=20251030125043CFD1690786AA2DDEAEA6&rk3s=8e244e95&rrcfp=8a172a1a&x-expires=1762404643&x-signature=HZFRzO4BIsEhhNXcFT0MVFCHxnY%3D", // 寒枪护卫（第一阶段）
+        2: "https://p11-flow-imagex-download-sign.byteimg.com/tos-cn-i-a9rns2rl98/ed3a79fed96c4bb281273e80f30352d7.png~tplv-a9rns2rl98-24:720:720.png?rcl=20251030125043CFD1690786AA2DDEAEA6&rk3s=8e244e95&rrcfp=8a172a1a&x-expires=1762404643&x-signature=FpXdsjyeOnQ9q26C2w19CaIz%2FtA%3D", // 冈尼尔（第二阶段）
+        3: "https://p11-flow-imagex-download-sign.byteimg.com/tos-cn-i-a9rns2rl98/b7706fcf2db446bea4e355d191aa2338.png~tplv-a9rns2rl98-24:720:720.png?rcl=20251030125043CFD1690786AA2DDEAEA6&rk3s=8e244e95&rrcfp=8a172a1a&x-expires=1762404643&x-signature=VRli5rNG0yJcL7fDEuvx31G4LCY%3D"  // 永恒冈尼尔（超进化形态）
+      },
+      // 浮灵各阶段的图片
+      6: {
+        0: "https://p3-flow-imagex-download-sign.byteimg.com/tos-cn-i-a9rns2rl98/e2100ac4c1954d9da8257476c289e056.png~tplv-a9rns2rl98-24:720:720.png?rcl=20251030130410A48DFC4EC3FAA41A80D9&rk3s=8e244e95&rrcfp=8a172a1a&x-expires=1762405451&x-signature=K14AF7aDa21Xd0oHRu6UdEHK2Vk%3D", // 浮灵（初始形态）
+        1: "https://p3-flow-imagex-download-sign.byteimg.com/tos-cn-i-a9rns2rl98/d35ce1a24e3f40578af73ed7444cf899.png~tplv-a9rns2rl98-24:720:720.png?rcl=20251030130410A48DFC4EC3FAA41A80D9&rk3s=8e244e95&rrcfp=8a172a1a&x-expires=1762405451&x-signature=dvkRlvauuPQM7XRDxw5lQvE35l8%3D", // 飞爪幻妖（第一阶段）
+        2: "https://p3-flow-imagex-download-sign.byteimg.com/tos-cn-i-a9rns2rl98/da315ae962034dfaba675b8e7ee602a4.png~tplv-a9rns2rl98-24:720:720.png?rcl=20251030130410A48DFC4EC3FAA41A80D9&rk3s=8e244e95&rrcfp=8a172a1a&x-expires=1762405451&x-signature=qPM4TeMsfRqoWaTBTEhN6lrw1BI%3D", // 万灵巫妖（第二阶段）
+        3: "https://p3-flow-imagex-download-sign.byteimg.com/tos-cn-i-a9rns2rl98/93d2d29410bb45dca46b09011293ed35.png~tplv-a9rns2rl98-24:720:720.png?rcl=20251030130410A48DFC4EC3FAA41A80D9&rk3s=8e244e95&rrcfp=8a172a1a&x-expires=1762405451&x-signature=hoVD0XW%2Fiyg84J01ixQTHO8BwWs%3D"  // 森罗巫妖王（超进化形态）
+      },
+      // 小拉各阶段的图片
+      7: {
+        0: "https://p11-flow-imagex-download-sign.byteimg.com/tos-cn-i-a9rns2rl98/d35e5a29659749b9bf1b5b61c465e20b.png~tplv-a9rns2rl98-24:720:720.png?rcl=20251030130718E3818FCE3DEBCEDCD764&rk3s=8e244e95&rrcfp=8a172a1a&x-expires=1762405639&x-signature=kQnnZMskFMHeUmZcYxCqO6KPxOg%3D", // 小拉（初始形态）
+        1: "https://p11-flow-imagex-download-sign.byteimg.com/tos-cn-i-a9rns2rl98/96aab6e6f0f14a37bb18151f7b26b537.png~tplv-a9rns2rl98-24:720:720.png?rcl=20251030130718E3818FCE3DEBCEDCD764&rk3s=8e244e95&rrcfp=8a172a1a&x-expires=1762405639&x-signature=sNfgN21OX%2FDQt3NZGyCycpeCSlk%3D", // 帕特拉（第一阶段）
+        2: "https://p11-flow-imagex-download-sign.byteimg.com/tos-cn-i-a9rns2rl98/91a0fee55f434ef5bb059dc2e121edd5.png~tplv-a9rns2rl98-24:720:720.png?rcl=20251030130718E3818FCE3DEBCEDCD764&rk3s=8e244e95&rrcfp=8a172a1a&x-expires=1762405639&x-signature=lz0WbXu2NIAn%2FXyQtv9hSbECtSc%3D", // 智慧帕特拉（第二阶段）
+        3: "https://p11-flow-imagex-download-sign.byteimg.com/tos-cn-i-a9rns2rl98/2b173f8d81044db1bebe97e80f302075.png~tplv-a9rns2rl98-24:720:720.png?rcl=20251030130718E3818FCE3DEBCEDCD764&rk3s=8e244e95&rrcfp=8a172a1a&x-expires=1762405639&x-signature=S2WEUFC7TtMr7E0MZeVOWKrFJ%2FQ%3D"  // 全知帕特拉（超进化形态）
+      },
+      // 九灵小子各阶段的图片
+      8: {
+        0: "https://p11-flow-imagex-download-sign.byteimg.com/tos-cn-i-a9rns2rl98/275967831928443c809fc2fb8e915940.png~tplv-a9rns2rl98-24:720:720.png?rcl=2025103016293188702102761F04FAB58F&rk3s=8e244e95&rrcfp=8a172a1a&x-expires=1762417771&x-signature=HVqgW8LpzHHAASuZdmW4I41%2F%2FLU%3D", // 九灵小子（初始形态）
+        1: "https://p11-flow-imagex-download-sign.byteimg.com/tos-cn-i-a9rns2rl98/e0ee7813d5e846ab850dba3f604e9898.png~tplv-a9rns2rl98-24:720:720.png?rcl=2025103016293188702102761F04FAB58F&rk3s=8e244e95&rrcfp=8a172a1a&x-expires=1762417771&x-signature=FCS77IuZMsAKMEX4q9DdWyJfBWQ%3D", // 冥暗使者（第一阶段）
+        2: "https://p11-flow-imagex-download-sign.byteimg.com/tos-cn-i-a9rns2rl98/e7a3bd24ab8d47b8a43bd0284020b582.png~tplv-a9rns2rl98-24:720:720.png?rcl=2025103016293188702102761F04FAB58F&rk3s=8e244e95&rrcfp=8a172a1a&x-expires=1762417771&x-signature=XaUO%2Fq%2BWMLLuugxvMJyk58%2BOisQ%3D", // 冥暗领主（第二阶段）
+        3: "https://p11-flow-imagex-download-sign.byteimg.com/tos-cn-i-a9rns2rl98/e9806ab06e8e4840a43d666940f1b814.png~tplv-a9rns2rl98-24:720:720.png?rcl=2025103016293188702102761F04FAB58F&rk3s=8e244e95&rrcfp=8a172a1a&x-expires=1762417771&x-signature=gXSvc1W5NzB6zRf4jNelHGVc8gA%3D"  // 冥暗幽王（超进化形态）
+      },
+      // 里奥各阶段的图片
+      9: {
+        0: "https://p3-flow-imagex-download-sign.byteimg.com/tos-cn-i-a9rns2rl98/33e51363444344748caf76ef4062015d.png~tplv-a9rns2rl98-24:720:720.png?rcl=20251030163557B6C33F503D176AC58AFB&rk3s=8e244e95&rrcfp=8a172a1a&x-expires=1762418157&x-signature=EYYKVLt5ZcnLEvn2Etw0yrkMTF4%3D", // 里奥（初始形态）
+        1: "https://p3-flow-imagex-download-sign.byteimg.com/tos-cn-i-a9rns2rl98/a91f270b60af4c97b9ade7440733c160.png~tplv-a9rns2rl98-24:720:720.png?rcl=20251030163557B6C33F503D176AC58AFB&rk3s=8e244e95&rrcfp=8a172a1a&x-expires=1762418157&x-signature=cwba9rCHi4JwP2sFwPnofqYmBBw%3D", // 灵羽勇士（第一阶段）
+        2: "https://p3-flow-imagex-download-sign.byteimg.com/tos-cn-i-a9rns2rl98/e089b30e52394ac6bc43a0b3ac1207ec.png~tplv-a9rns2rl98-24:720:720.png?rcl=20251030163557B6C33F503D176AC58AFB&rk3s=8e244e95&rrcfp=8a172a1a&x-expires=1762418157&x-signature=v%2Br3LmlSCiaUsL68dN3yuqoHWsI%3D", // 灵羽神卫（第二阶段）
+        3: "https://p3-flow-imagex-download-sign.byteimg.com/tos-cn-i-a9rns2rl98/5c74cc2e33914ff48c3d4bc12d2f05ab.png~tplv-a9rns2rl98-24:720:720.png?rcl=20251030163557B6C33F503D176AC58AFB&rk3s=8e244e95&rrcfp=8a172a1a&x-expires=1762418157&x-signature=TUIZsC1BlJ4Wfq%2FYYhqVT8A2ko8%3D"  // 圣羽翼王（超进化形态）
+      },
+      // 雪天娃娃各阶段的图片
+      10: {
+        0: "https://p3-flow-imagex-download-sign.byteimg.com/tos-cn-i-a9rns2rl98/7f8df795129d4b6cb8395c38dc37362d.png~tplv-a9rns2rl98-24:720:720.png?rcl=2025103016432734AE6BD4B20C71D7FE19&rk3s=8e244e95&rrcfp=8a172a1a&x-expires=1762418607&x-signature=hvsRuo4eTUQI4ZbvV4WMk1IDwQw%3D", // 雪天娃娃（初始形态）
+        1: "https://p3-flow-imagex-download-sign.byteimg.com/tos-cn-i-a9rns2rl98/0ad5d45588cf456fa6a8dca30560b9fc.png~tplv-a9rns2rl98-24:720:720.png?rcl=2025103016432734AE6BD4B20C71D7FE19&rk3s=8e244e95&rrcfp=8a172a1a&x-expires=1762418607&x-signature=yPxC6XjPW6gi52Hl1EcJ48F2wGI%3D", // 雪天游侠（第一阶段）
+        2: "https://p3-flow-imagex-download-sign.byteimg.com/tos-cn-i-a9rns2rl98/6cb8f4263dce4d998724788461592719.png~tplv-a9rns2rl98-24:720:720.png?rcl=2025103016432734AE6BD4B20C71D7FE19&rk3s=8e244e95&rrcfp=8a172a1a&x-expires=1762418607&x-signature=FllJa%2BYK04Sgm6O1Na%2BQlFJY9Aw%3D", // 雪梦人（第二阶段）
+        3: "https://p3-flow-imagex-download-sign.byteimg.com/tos-cn-i-a9rns2rl98/716713fc7b4a43a58d46247c4e2f456d.png~tplv-a9rns2rl98-24:720:720.png?rcl=2025103016432734AE6BD4B20C71D7FE19&rk3s=8e244e95&rrcfp=8a172a1a&x-expires=1762418607&x-signature=3wZqmg7fnNWGqq2fjsyChNQDB4c%3D"  // 雪梦天仙（超进化形态）
+      }
+    };
+    
+    // 默认宠物图片（简单的SVG）
+    const defaultPetImage = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='40' fill='%2310B981'/%3E%3Ccircle cx='35' cy='40' r='8' fill='white'/%3E%3Ccircle cx='65' cy='40' r='8' fill='white'/%3E%3Cpath d='M35,65 Q50,75 65,65' stroke='white' stroke-width='3' fill='none'/%3E%3C/svg%3E";
+    
+    // 宠物数据
+    const pets = [
+      { 
+        id: 1, 
+        name: "绿灵", 
+        type: "草系",
+        stages: [
+          petImages[1][0], // 绿灵（初始形态）
+          petImages[1][1], // 绿萝小妖（第一阶段）
+          petImages[1][2], // 绿萝魔灵（第二阶段）
+          petImages[1][3]  // 绿藤协灵（超进化形态）
+        ],
+        evolutionNames: ["", "绿萝小妖", "绿萝魔灵", "绿藤协灵"]
+      },
+      { 
+        id: 2, 
+        name: "火精灵", 
+        type: "火系",
+        stages: [
+          petImages[2][0], // 火精灵（初始形态）
+          petImages[2][1], // 麒麟（第一阶段）
+          petImages[2][2], // 火麒麟（第二阶段）
+          petImages[2][3]  // 圣火天麒（超进化形态）
+        ],
+        evolutionNames: ["", "麒麟", "火麒麟", "圣火天麒"]
+      },
+      { 
+        id: 3, 
+        name: "蓝波菀", 
+        type: "水系",
+        stages: [
+          petImages[3][0], // 蓝波菀（初始形态）
+          petImages[3][1], // 蓝波菟（第一阶段）
+          petImages[3][2], // 蓝波思蕊（第二阶段）
+          petImages[3][3]  // 蓝波法芙（破茧重生形态）
+        ],
+        evolutionNames: ["", "蓝波菟", "蓝波思蕊", "蓝波法芙"]
+      },
+      { 
+        id: 4, 
+        name: "云雾精灵", 
+        type: "云系",
+        stages: [
+          petImages[4][0], // 云雾精灵（初始形态）
+          petImages[4][1], // 云雾守护（第一阶段）
+          petImages[4][2], // 云雾仙子（第二阶段）
+          petImages[4][3]  // 雾影灵仙（超进化形态）
+        ],
+        evolutionNames: ["", "云雾守护", "云雾仙子", "雾影灵仙"]
+      },
+      { 
+        id: 5, 
+        name: "寒枪小帅", 
+        type: "枪系",
+        stages: [
+          petImages[5][0], // 寒枪小帅（初始形态）
+          petImages[5][1], // 寒枪护卫（第一阶段）
+          petImages[5][2], // 冈尼尔（第二阶段）
+          petImages[5][3]  // 永恒冈尼尔（超进化形态）
+        ],
+        evolutionNames: ["", "寒枪护卫", "冈尼尔", "永恒冈尼尔"]
+      },
+      { 
+        id: 6, 
+        name: "浮灵", 
+        type: "灵系",
+        stages: [
+          petImages[6][0], // 浮灵（初始形态）
+          petImages[6][1], // 飞爪幻妖（第一阶段）
+          petImages[6][2], // 万灵巫妖（第二阶段）
+          petImages[6][3]  // 森罗巫妖王（超进化形态）
+        ],
+        evolutionNames: ["", "飞爪幻妖", "万灵巫妖", "森罗巫妖王"]
+      },
+      { 
+        id: 7, 
+        name: "小拉", 
+        type: "光系",
+        stages: [
+          petImages[7][0], // 小拉（初始形态）
+          petImages[7][1], // 帕特拉（第一阶段）
+          petImages[7][2], // 智慧帕特拉（第二阶段）
+          petImages[7][3]  // 全知帕特拉（超进化形态）
+        ],
+        evolutionNames: ["", "帕特拉", "智慧帕特拉", "全知帕特拉"]
+      },
+      { 
+        id: 8, 
+        name: "九灵小子", 
+        type: "暗系",
+        stages: [
+          petImages[8][0], // 九灵小子（初始形态）
+          petImages[8][1], // 冥暗使者（第一阶段）
+          petImages[8][2], // 冥暗领主（第二阶段）
+          petImages[8][3]  // 冥暗幽王（超进化形态）
+        ],
+        evolutionNames: ["", "冥暗使者", "冥暗领主", "冥暗幽王"]
+      },
+      { 
+        id: 9, 
+        name: "里奥", 
+        type: "翼系",
+        stages: [
+          petImages[9][0], // 里奥（初始形态）
+          petImages[9][1], // 灵羽勇士（第一阶段）
+          petImages[9][2], // 灵羽神卫（第二阶段）
+          petImages[9][3]  // 圣羽翼王（超进化形态）
+        ],
+        evolutionNames: ["", "灵羽勇士", "灵羽神卫", "圣羽翼王"]
+      },
+      { 
+        id: 10, 
+        name: "雪天娃娃", 
+        type: "冰系",
+        stages: [
+          petImages[10][0], // 雪天娃娃（初始形态）
+          petImages[10][1], // 雪天游侠（第一阶段）
+          petImages[10][2], // 雪梦人（第二阶段）
+          petImages[10][3]  // 雪梦天仙（超进化形态）
+        ],
+        evolutionNames: ["", "雪天游侠", "雪梦人", "雪梦天仙"]
+      }
+    ];
+    
+    // 应用状态
+    const appState = {
+      students: {}, // 存储学生数据，格式: { "姓名": { petId, points, level, evolutionStage } }
+      currentStudent: null
+    };
+    
+    // DOM元素
+    const studentListEl = document.getElementById('student-list');
+    const petSelectionEl = document.getElementById('pet-selection');
+    const petDetailsEl = document.getElementById('pet-details');
+    const currentStudentNameEl = document.getElementById('current-student-name');
+    const petImageEl = document.getElementById('pet-image');
+    const petNameEl = document.getElementById('pet-name');
+    const petTypeEl = document.getElementById('pet-type');
+    const petLevelEl = document.getElementById('pet-level');
+    const currentPointsEl = document.getElementById('current-points');
+    const pointsNeededEl = document.getElementById('points-needed');
+    const progressFillEl = document.getElementById('progress-fill');
+    const feedButtonEl = document.getElementById('feed-button');
+    const bigFeedButtonEl = document.getElementById('big-feed-button');
+    const evolutionMessageEl = document.getElementById('evolution-message');
+    const evolutionStageEl = document.getElementById('evolution-stage');
+    
+    // 进化阶段指示器元素
+    const stageIndicators = {
+      1: document.getElementById('stage-1-indicator'),
+      2: document.getElementById('stage-2-indicator'),
+      3: document.getElementById('stage-3-indicator'),
+      4: document.getElementById('stage-4-indicator')
+    };
+    
+    // 进化阶段进度条元素
+    const stageProgressBars = {
+      1: document.getElementById('stage-1-progress'),
+      2: document.getElementById('stage-2-progress'),
+      3: document.getElementById('stage-3-progress')
+    };
+    
+    // 初始化
+    function init() {
+      try {
+        console.log('初始化应用...');
+        
+        // 从本地存储加载数据
+        loadFromLocalStorage();
+        
+        // 渲染学生列表
+        renderStudentList();
+        
+        // 渲染宠物选择
+        renderPetSelection();
+        
+        // 绑定事件
+        bindEvents();
+        
+        console.log('应用初始化完成');
+      } catch (error) {
+        console.error('初始化失败:', error);
+        alert('应用初始化失败，请刷新页面重试');
+      }
+    }
+    
+    // 从本地存储加载数据
+    function loadFromLocalStorage() {
+      try {
+        const savedData = localStorage.getItem('petEvolutionDataSimple');
+        if (savedData) {
+          appState.students = JSON.parse(savedData);
+          console.log('从本地存储加载数据成功');
+        }
+      } catch (error) {
+        console.error('加载本地存储数据失败:', error);
+        appState.students = {}; // 重置为默认值
+      }
+    }
+    
+    // 保存数据到本地存储
+    function saveToLocalStorage() {
+      try {
+        localStorage.setItem('petEvolutionDataSimple', JSON.stringify(appState.students));
+        console.log('数据保存到本地存储成功');
+      } catch (error) {
+        console.error('保存数据到本地存储失败:', error);
+        alert('保存数据失败，请稍后重试');
+      }
+    }
+    
+    // 渲染学生列表
+    function renderStudentList() {
+      try {
+        studentListEl.innerHTML = '';
+        
+        students.forEach(student => {
+          const studentEl = document.createElement('div');
+          studentEl.className = `student-item text-center text-sm ${appState.currentStudent === student ? 'active' : ''}`;
+          studentEl.textContent = student;
+          studentEl.addEventListener('click', () => selectStudent(student));
+          studentListEl.appendChild(studentEl);
+        });
+      } catch (error) {
+        console.error('渲染学生列表失败:', error);
+      }
+    }
+    
+    // 渲染宠物选择
+    function renderPetSelection() {
+      try {
+        petSelectionEl.innerHTML = '';
+        
+        pets.forEach(pet => {
+          const petCard = document.createElement('div');
+          petCard.className = 'pet-card cursor-pointer';
+          
+          petCard.innerHTML = `
+            <div class="p-2 text-center">
+              <img src="${pet.stages[0]}" alt="${pet.name}" class="w-full h-24 object-contain mx-auto pet-shadow" 
+                   onload="console.log('图片加载成功:', '${pet.name}')"
+                   onerror="this.onerror=null; this.src='${defaultPetImage}'; console.log('图片加载失败，使用默认图片:', '${pet.name}')">
+              <h3 class="font-bold text-sm mt-1">${pet.name}</h3>
+              <span class="text-xs bg-green-100 text-green-800 px-2 py-0.5 rounded-full">${pet.type}</span>
+            </div>
+          `;
+          petCard.addEventListener('click', () => assignPetToStudent(pet.id));
+          petSelectionEl.appendChild(petCard);
+        });
+      } catch (error) {
+        console.error('渲染宠物选择失败:', error);
+      }
+    }
+    
+    // 选择学生
+    function selectStudent(studentName) {
+      try {
+        console.log('选择学生:', studentName);
+        appState.currentStudent = studentName;
+        
+        // 更新UI
+        renderStudentList();
+        currentStudentNameEl.textContent = studentName;
+        
+        // 检查学生是否有宠物
+        const studentData = appState.students[studentName];
+        if (studentData && studentData.petId) {
+          // 显示宠物详情
+          showPetDetails(studentData);
+        } else {
+          // 显示宠物选择
+          petSelectionEl.classList.remove('hidden');
+          petDetailsEl.classList.add('hidden');
+        }
+      } catch (error) {
+        console.error('选择学生失败:', error);
+      }
+    }
+    
+    // 为学生分配宠物
+    function assignPetToStudent(petId) {
+      try {
+        if (!appState.currentStudent) return;
+        
+        console.log('为学生分配宠物:', appState.currentStudent, '宠物ID:', petId);
+        
+        // 初始化学生数据
+        appState.students[appState.currentStudent] = {
+          petId,
+          points: 0,
+          level: 1,
+          evolutionStage: 0 // 0-未进化，1-第一次进化，2-第二次，3-第三次，4-最终形态
+        };
+        
+        // 保存数据
+        saveToLocalStorage();
+        
+        // 显示宠物详情
+        showPetDetails(appState.students[appState.currentStudent]);
+      } catch (error) {
+        console.error('分配宠物失败:', error);
+      }
+    }
+    
+    // 显示宠物详情
+    function showPetDetails(studentData) {
+      try {
+        const pet = pets.find(p => p.id === studentData.petId);
+        if (!pet) return;
+        
+        console.log('显示宠物详情:', pet.name, '等级:', studentData.level);
+        
+        // 更新UI
+        petSelectionEl.classList.add('hidden');
+        petDetailsEl.classList.remove('hidden');
+        
+        // 更新宠物信息
+        const stageIndex = Math.min(studentData.evolutionStage, pet.stages.length - 1);
+        
+        // 设置图片源并添加错误处理
+        petImageEl.src = pet.stages[stageIndex];
+        petImageEl.alt = pet.name;
+        petImageEl.onload = function() {
+          console.log('宠物图片加载成功');
+          petImageEl.classList.add('float-animation'); // 添加悬浮动画
+        };
+        petImageEl.onerror = function() {
+          console.log('宠物图片加载失败，使用默认图片');
+          this.onerror = null; // 防止无限循环
+          this.src = defaultPetImage;
+          petImageEl.classList.add('float-animation'); // 添加悬浮动画
+        };
+        
+        petNameEl.textContent = pet.name;
+        petTypeEl.textContent = pet.type;
+        petLevelEl.textContent = `Level ${studentData.level}`;
+        
+        // 更新进化阶段标签
+        if (studentData.evolutionStage > 0) {
+          // 使用宠物特定的进化阶段名称，如果有的话
+          const stageName = pet.evolutionNames && pet.evolutionNames[studentData.evolutionStage] 
+            ? pet.evolutionNames[studentData.evolutionStage] 
+            : getEvolutionStageName(studentData.evolutionStage);
+          
+          evolutionStageEl.textContent = studentData.evolutionStage === 3 ? `(超进化) ${stageName}` : stageName;
+          evolutionStageEl.classList.remove('hidden');
+        } else {
+          evolutionStageEl.classList.add('hidden');
+        }
+        
+        // 更新积分和进度
+        updatePointsDisplay(studentData);
+        
+        // 更新进化阶段指示器
+        updateEvolutionStageIndicators(studentData);
+      } catch (error) {
+        console.error('显示宠物详情失败:', error);
+      }
+    }
+    
+    // 获取进化阶段名称
+    function getEvolutionStageName(stage) {
+      const names = ["", "第一阶段", "第二阶段", "第三阶段", "最终形态"];
+      return names[Math.min(stage, names.length - 1)];
+    }
+    
+    // 更新积分显示
+    function updatePointsDisplay(studentData) {
+      try {
+        currentPointsEl.textContent = studentData.points;
+        
+        // 满级后不能再升级
+        if (studentData.level >= 50) {
+          pointsNeededEl.textContent = "已达满级";
+          progressFillEl.style.width = "100%";
+          return;
+        }
+        
+        // 计算当前等级所需积分
+        const pointsPerLevel = getPointsPerLevel(studentData.level);
+        const currentLevelMinPoints = calculateTotalPointsForLevel(studentData.level);
+        
+        const pointsInLevel = studentData.points - currentLevelMinPoints;
+        const percentage = (pointsInLevel / pointsPerLevel) * 100;
+        
+        pointsNeededEl.textContent = pointsPerLevel - pointsInLevel;
+        progressFillEl.style.width = `${percentage}%`;
+      } catch (error) {
+        console.error('更新积分显示失败:', error);
+      }
+    }
+    
+    // 更新进化阶段指示器
+    function updateEvolutionStageIndicators(studentData) {
+      try {
+        // 更新指示器状态
+        for (let i = 1; i <= 4; i++) {
+          if (studentData.evolutionStage >= i) {
+            stageIndicators[i].className = "w-8 h-8 rounded-full bg-primary text-white flex items-center justify-center mb-1";
+          } else {
+            stageIndicators[i].className = "w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center mb-1";
+          }
+        }
+        
+        // 更新进度条
+        if (studentData.evolutionStage >= 1) {
+          stageProgressBars[1].style.width = "100%";
+        } else {
+          const progress = Math.min(100, (studentData.level / 10) * 100);
+          stageProgressBars[1].style.width = `${progress}%`;
+        }
+        
+        if (studentData.evolutionStage >= 2) {
+          stageProgressBars[2].style.width = "100%";
+        } else if (studentData.evolutionStage >= 1) {
+          const progress = Math.min(100, ((studentData.level - 10) / 20) * 100);
+          stageProgressBars[2].style.width = `${progress}%`;
+        }
+        
+        if (studentData.evolutionStage >= 3) {
+          stageProgressBars[3].style.width = "100%";
+        } else if (studentData.evolutionStage >= 2) {
+          const progress = Math.min(100, ((studentData.level - 30) / 20) * 100);
+          stageProgressBars[3].style.width = `${progress}%`;
+        }
+        
+        // 设置进度条颜色
+        for (let i = 1; i <= 3; i++) {
+          stageProgressBars[i].className = "h-full bg-primary transition-all duration-500";
+        }
+      } catch (error) {
+        console.error('更新进化阶段指示器失败:', error);
+      }
+    }
+    
+    // 获取指定等级每级所需积分
+    function getPointsPerLevel(level) {
+      if (level >= 1 && level <= 10) return 10;
+      if (level >= 11 && level <= 30) return 20;
+      if (level >= 31 && level <= 50) return 30;
+      return 0;
+    }
+    
+    // 计算升到指定等级所需的总积分
+    function calculateTotalPointsForLevel(level) {
+      let total = 0;
+      
+      // 1-10级
+      if (level > 10) {
+        total += 10 * 10; // 10级 * 10积分
+      } else if (level > 0) {
+        return (level - 1) * 10;
+      }
+      
+      // 11-30级
+      if (level > 30) {
+        total += 20 * 20; // 20级 * 20积分
+      } else if (level > 10) {
+        total += (level - 10 - 1) * 20;
+        return total;
+      } else if (level > 0) {
+        return total;
+      }
+      
+      // 31-50级
+      if (level > 50) {
+        return total + 20 * 30; // 20级 * 30积分
+      } else if (level > 30) {
+        total += (level - 30 - 1) * 30;
+        return total;
+      }
+      
+      return total;
+    }
+    
+    // 喂食宠物（增加积分）
+    function feedPet(points = 1) {
+      try {
+        if (!appState.currentStudent) return;
+        
+        const studentData = appState.students[appState.currentStudent];
+        if (!studentData || studentData.level >= 50) return;
+        
+        console.log('喂食宠物:', points, '积分');
+        
+        // 增加积分
+        studentData.points += points;
+        
+        // 检查是否升级
+        checkLevelUp(studentData);
+        
+        // 保存数据
+        saveToLocalStorage();
+        
+        // 更新显示
+        updatePointsDisplay(studentData);
+        petLevelEl.textContent = `Level ${studentData.level}`;
+        updateEvolutionStageIndicators(studentData);
+      } catch (error) {
+        console.error('喂食宠物失败:', error);
+      }
+    }
+    
+    // 检查是否升级
+    function checkLevelUp(studentData) {
+      try {
+        let newLevel = studentData.level;
+        
+        // 计算当前积分可以达到的等级
+        while (true) {
+          const nextLevel = newLevel + 1;
+          if (nextLevel > 50) break;
+          
+          const requiredPoints = calculateTotalPointsForLevel(nextLevel);
+          if (studentData.points >= requiredPoints) {
+            newLevel = nextLevel;
+          } else {
+            break;
+          }
+        }
+        
+        // 检查是否有等级提升
+        if (newLevel > studentData.level) {
+          console.log('宠物升级:', studentData.level, '→', newLevel);
+          studentData.level = newLevel;
+          
+          // 检查是否需要进化
+          checkEvolution(studentData);
+        }
+      } catch (error) {
+        console.error('检查升级失败:', error);
+      }
+    }
+    
+    // 检查是否需要进化
+    function checkEvolution(studentData) {
+      try {
+        let newEvolutionStage = studentData.evolutionStage;
+        
+        // 根据等级判断进化阶段
+        if (studentData.level >= 50 && newEvolutionStage < 4) {
+          newEvolutionStage = 4;
+        } else if (studentData.level >= 30 && newEvolutionStage < 3) {
+          newEvolutionStage = 3;
+        } else if (studentData.level >= 10 && newEvolutionStage < 1) {
+          newEvolutionStage = 1;
+        }
+        
+        // 如果进化阶段有提升，触发进化
+        if (newEvolutionStage > studentData.evolutionStage) {
+          console.log('宠物进化:', studentData.evolutionStage, '→', newEvolutionStage);
+          studentData.evolutionStage = newEvolutionStage;
+          
+          // 更新宠物图片并添加动画
+          const pet = pets.find(p => p.id === studentData.petId);
+          if (pet) {
+            const stageIndex = Math.min(newEvolutionStage, pet.stages.length - 1);
+            
+            // 更新图片
+            petImageEl.src = pet.stages[stageIndex];
+            petImageEl.onload = function() {
+              console.log('进化图片加载成功');
+              petImageEl.classList.add('evolution-animation');
+            };
+            petImageEl.onerror = function() {
+              console.log('进化图片加载失败，使用默认图片');
+              this.onerror = null; // 防止无限循环
+              this.src = defaultPetImage;
+              petImageEl.classList.add('evolution-animation');
+            };
+            
+            // 更新进化阶段标签
+            // 使用宠物特定的进化阶段名称，如果有的话
+            const stageName = pet.evolutionNames && pet.evolutionNames[newEvolutionStage] 
+              ? pet.evolutionNames[newEvolutionStage] 
+              : getEvolutionStageName(newEvolutionStage);
+            
+            evolutionStageEl.textContent = newEvolutionStage === 3 ? `(超进化) ${stageName}` : stageName;
+            evolutionStageEl.classList.remove('hidden');
+            
+            // 显示进化消息
+            evolutionMessageEl.classList.remove('hidden');
+            
+            // 3秒后移除动画类和消息
+            setTimeout(() => {
+              petImageEl.classList.remove('evolution-animation');
+              evolutionMessageEl.classList.add('hidden');
+            }, 3000);
+          }
+        }
+      } catch (error) {
+        console.error('检查进化失败:', error);
+      }
+    }
+    
+    // 绑定事件
+    function bindEvents() {
+      try {
+        // 喂食按钮点击事件
+        feedButtonEl.addEventListener('click', () => {
+          feedPet(1);
+          // 添加喂食动画
+          petImageEl.classList.add('feed-animation');
+          setTimeout(() => {
+            petImageEl.classList.remove('feed-animation');
+          }, 500);
+        });
+        
+        bigFeedButtonEl.addEventListener('click', () => {
+          feedPet(5);
+          // 添加喂食动画
+          petImageEl.classList.add('feed-animation');
+          setTimeout(() => {
+            petImageEl.classList.remove('feed-animation');
+          }, 500);
+        });
+      } catch (error) {
+        console.error('绑定事件失败:', error);
+      }
+    }
+    
+    // 初始化应用
+    document.addEventListener('DOMContentLoaded', init);
+  </script>
+</body>
+</html>
